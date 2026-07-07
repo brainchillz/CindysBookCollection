@@ -10,7 +10,8 @@ cd "$(dirname "$0")"
 mkdir -p backups
 ts=$(date +%Y%m%d-%H%M%S)
 
-get_env() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | sed "s/^'//; s/'\$//"; }
+# "|| true": a variable missing from .env must not kill the script (set -e)
+get_env() { { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | sed "s/^'//; s/'\$//"; } || true; }
 
 # Docker instance (skipped when the compose stack isn't running)
 if docker compose ps -q db 2>/dev/null | grep -q .; then
