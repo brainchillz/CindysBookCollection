@@ -57,13 +57,25 @@ if [ ! -f books.sql ]; then
     echo "Note: no books.sql present — a fresh database will start empty"
 fi
 
+# Writable app state (auto-generated/uploaded TLS certs). The container
+# user is uid 10001.
+mkdir -p data backups
+if [ "$(id -u)" -eq 0 ]; then
+    chown 10001:10001 data
+elif ! chown 10001:10001 data 2>/dev/null; then
+    echo "Note: could not chown ./data to uid 10001 — if HTTPS setup fails,"
+    echo "run: sudo chown 10001:10001 data"
+fi
+
 echo "Building and starting Book Library..."
 $DC up -d --build
 
 echo ""
 PORT=$(grep -E '^APP_PORT=' .env | cut -d= -f2)
 PORT=${PORT:-8000}
-echo "  App is running at http://localhost:${PORT}"
+echo "  App is running at https://localhost:${PORT}"
+echo "  (HTTPS is on by default with a self-signed certificate — your"
+echo "   browser will warn once; manage certificates in Settings)"
 echo ""
 echo "Useful commands:"
 echo "  $DC logs -f          # stream logs"

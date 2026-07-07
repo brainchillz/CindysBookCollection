@@ -29,7 +29,7 @@ from there.
 - Series bulk edit — every book in a series as one grid of edit boxes with a single Apply
 - CSV export/import of the whole library, with validation, a confirmation step, and an automatic rollback table
 - Autocomplete on author and series fields when editing
-- Built-in HTTPS (`TLS_CERT`/`TLS_KEY`) or reverse-proxy mode
+- HTTPS on by default — self-signed certificate auto-generated on first boot; upload a real one from the Settings page (no host access needed)
 - Nightly backup script with optional off-host rsync and dataset publish (see `BACKUP.md`)
 - Responsive layout (Bootstrap 5) — works on mobile and desktop
 
@@ -358,64 +358,28 @@ sudo ufw allow 8000/tcp
 
 ---
 
-## HTTPS (Recommended for Public Internet)
+## HTTPS
 
-### Option A — built-in TLS (no proxy needed)
+**On by default.** The app generates a self-signed certificate on first
+boot and serves HTTPS immediately — because the camera barcode scanner
+requires a secure origin, and a library app you can't scan into is half an
+app. Your browser will warn once per device about the self-signed
+certificate; accept it and everything works, fully encrypted.
 
-If you already have a certificate, the app can serve HTTPS directly. Set in `.env`:
+Everything is managed from **Settings → HTTPS certificate** in the app:
 
-```ini
-TLS_CERT=certs/fullchain.pem
-TLS_KEY=certs/privkey.pem
-```
+- **Install certificate** — upload a real cert (PEM full chain) + private
+  key to make the browser warning go away. Validated before it goes live;
+  the server hot-reloads in seconds.
+- **Regenerate self-signed** — new 10-year self-signed pair, with the host
+  you're currently using in its subject-alternative names.
+- **Disable HTTPS** — for setups behind a TLS-terminating reverse proxy,
+  prefer `HTTPS=true` + `PROXY_FIX=true` in `.env` instead.
 
-Put the files in `./certs/` — relative paths resolve both on bare metal
-(cwd = project dir) and in Docker (`./certs` is mounted read-only at
-`/app/certs`). Make the key readable by the container user:
-`sudo chown 10001:10001 certs/privkey.pem && sudo chmod 400 certs/privkey.pem`
-(use group `10001` with mode `640` if a bare-metal gunicorn on the same host
-must read it too).
+Advanced: set `TLS_CERT`/`TLS_KEY` in `.env` to manage cert files yourself
+(the Settings page then shows them as environment-managed).
 
-When both variables are set, Gunicorn serves HTTPS on the same port, the session
-cookie gets the `Secure` flag, and an HSTS header is sent. Plain HTTP connections
-to the port are refused.
-
-### Option B — reverse proxy
-
-Alternatively, run nginx in front of Gunicorn and terminate TLS there. Set
-`HTTPS=true` and `PROXY_FIX=true` in `.env` so the app marks cookies secure and
-sees real client IPs. Install nginx and Certbot:
-
-```bash
-sudo apt-get install -y nginx certbot python3-certbot-nginx
-```
-
-Create `/etc/nginx/sites-available/booklibrary`:
-
-```nginx
-server {
-    listen 80;
-    server_name yourdomain.com;
-
-    location / {
-        proxy_pass         http://127.0.0.1:8000;
-        proxy_set_header   Host $host;
-        proxy_set_header   X-Real-IP $remote_addr;
-        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-Enable the site and get a certificate:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/booklibrary /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d yourdomain.com
-```
-
-Certbot will automatically configure HTTPS and schedule certificate renewal.
+---
 
 ---
 

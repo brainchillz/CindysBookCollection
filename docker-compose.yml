@@ -39,10 +39,13 @@ services:
       HTTPS: ${HTTPS:-false}
       PROXY_FIX: ${PROXY_FIX:-false}
     volumes:
-      # TLS certs live outside the image. Mounted at /app/certs so relative
-      # paths in .env (TLS_CERT=certs/...) resolve for both this container
-      # (cwd /app) and the bare-metal systemd instance (cwd = project dir).
-      # The key on the host must be readable by uid/gid 10001 (container appuser)
+      # Writable app state (auto-generated / uploaded TLS certs live in
+      # data/certs). Must be writable by uid 10001; deploy.sh sets that up.
+      - ./data:/app/data
+      # Manually-managed TLS certs (optional, via TLS_CERT/TLS_KEY in .env).
+      # Mounted at /app/certs so relative certs/... paths resolve for both
+      # this container (cwd /app) and bare-metal runs (cwd = project dir).
+      # The key on the host must be readable by uid/gid 10001
       - ./certs:/app/certs:ro
     depends_on:
       db:
